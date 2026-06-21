@@ -12,20 +12,20 @@ import (
 	"github.com/okysetiawan/go-utils/errors"
 )
 
-// ErrorUnaryInterceptor returns a unary server interceptor that converts any
+// ErrorUnaryServer returns a unary server interceptor that converts any
 // *errors.Error returned by the handler into a gRPC status error. Errors that
 // are already gRPC status errors are passed through unchanged.
-func ErrorUnaryInterceptor() grpc.UnaryServerInterceptor {
+func ErrorUnaryServer() grpc.UnaryServerInterceptor {
 	return func(ctx context.Context, req any, _ *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (any, error) {
 		resp, err := handler(ctx, req)
 		return resp, convert(err)
 	}
 }
 
-// ErrorStreamInterceptor returns a stream server interceptor that converts any
+// ErrorStreamServer returns a stream server interceptor that converts any
 // *errors.Error returned by the handler into a gRPC status error. Errors that
 // are already gRPC status errors are passed through unchanged.
-func ErrorStreamInterceptor() grpc.StreamServerInterceptor {
+func ErrorStreamServer() grpc.StreamServerInterceptor {
 	return func(srv any, ss grpc.ServerStream, _ *grpc.StreamServerInfo, handler grpc.StreamHandler) error {
 		return convert(handler(srv, ss))
 	}

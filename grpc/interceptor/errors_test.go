@@ -36,7 +36,7 @@ func assertStatus(t *testing.T, err error, wantCode codes.Code, wantMsg string) 
 // --- unary -------------------------------------------------------------------
 
 func TestErrorUnaryInterceptor_NilError(t *testing.T) {
-	i := interceptor.ErrorUnaryInterceptor()
+	i := interceptor.ErrorUnaryServer()
 	_, err := i(context.Background(), nil, nil, unaryHandler(nil))
 	if err != nil {
 		t.Fatalf("expected nil, got %v", err)
@@ -61,7 +61,7 @@ func TestErrorUnaryInterceptor_ConvertsCustomError(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.err.Code().String(), func(t *testing.T) {
-			i := interceptor.ErrorUnaryInterceptor()
+			i := interceptor.ErrorUnaryServer()
 			_, err := i(context.Background(), nil, nil, unaryHandler(c.err))
 			assertStatus(t, err, c.wantCode, c.wantMsg)
 		})
@@ -69,14 +69,14 @@ func TestErrorUnaryInterceptor_ConvertsCustomError(t *testing.T) {
 }
 
 func TestErrorUnaryInterceptor_PlainErrorBecomesInternal(t *testing.T) {
-	i := interceptor.ErrorUnaryInterceptor()
+	i := interceptor.ErrorUnaryServer()
 	_, err := i(context.Background(), nil, nil, unaryHandler(stderrors.New("db exploded")))
 	assertStatus(t, err, codes.Internal, "internal server error")
 }
 
 func TestErrorUnaryInterceptor_ExistingStatusPassesThrough(t *testing.T) {
 	original := status.Error(codes.PermissionDenied, "custom grpc message")
-	i := interceptor.ErrorUnaryInterceptor()
+	i := interceptor.ErrorUnaryServer()
 	_, err := i(context.Background(), nil, nil, unaryHandler(original))
 	assertStatus(t, err, codes.PermissionDenied, "custom grpc message")
 }
@@ -85,7 +85,7 @@ func TestErrorUnaryInterceptor_WrappedErrorHidesInternalDetail(t *testing.T) {
 	cause := stderrors.New("select * from guests: connection refused to 10.0.0.5")
 	err := errors.Wrap(cause, errors.CodeInternal, "could not load guests")
 
-	i := interceptor.ErrorUnaryInterceptor()
+	i := interceptor.ErrorUnaryServer()
 	_, got := i(context.Background(), nil, nil, unaryHandler(err))
 
 	assertStatus(t, got, codes.Internal, "could not load guests")
@@ -102,7 +102,7 @@ func TestErrorUnaryInterceptor_WrappedErrorHidesInternalDetail(t *testing.T) {
 type fakeStream struct{ grpc.ServerStream }
 
 func TestErrorStreamInterceptor_NilError(t *testing.T) {
-	i := interceptor.ErrorStreamInterceptor()
+	i := interceptor.ErrorStreamServer()
 	err := i(nil, fakeStream{}, nil, func(_ any, _ grpc.ServerStream) error { return nil })
 	if err != nil {
 		t.Fatalf("expected nil, got %v", err)
@@ -110,7 +110,7 @@ func TestErrorStreamInterceptor_NilError(t *testing.T) {
 }
 
 func TestErrorStreamInterceptor_ConvertsCustomError(t *testing.T) {
-	i := interceptor.ErrorStreamInterceptor()
+	i := interceptor.ErrorStreamServer()
 	err := i(nil, fakeStream{}, nil, func(_ any, _ grpc.ServerStream) error {
 		return errors.NotFound("event not found")
 	})
@@ -119,7 +119,7 @@ func TestErrorStreamInterceptor_ConvertsCustomError(t *testing.T) {
 
 func TestErrorStreamInterceptor_ExistingStatusPassesThrough(t *testing.T) {
 	original := status.Error(codes.Unavailable, "overloaded")
-	i := interceptor.ErrorStreamInterceptor()
+	i := interceptor.ErrorStreamServer()
 	err := i(nil, fakeStream{}, nil, func(_ any, _ grpc.ServerStream) error { return original })
 	assertStatus(t, err, codes.Unavailable, "overloaded")
 }
