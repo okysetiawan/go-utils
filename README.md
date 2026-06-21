@@ -37,17 +37,17 @@ make build   # go build ./... for every module
 Each module is tagged independently using a path-prefixed tag
 (`errors/vX.Y.Z`, `grpc/vX.Y.Z`, …). During development the dependent modules
 use `replace` directives to point at the local `errors`; these are dropped at
-release time. The `Makefile` automates the sequence:
+release time. Because the dependents require `errors`, the base is tagged
+**first** so it resolves from the proxy. The `Makefile` automates the sequence:
 
 ```sh
-make prepare VERSION=v0.1.0    # bump requires, drop replace directives, re-tidy
+make release-base VERSION=v0.1.0   # 1. tag + push errors first
+make prepare      VERSION=v0.1.0   # 2. point deps at errors@v0.1.0, drop replace, tidy
 git add -A && git commit -m "chore: release v0.1.0"
-make tag VERSION=v0.1.0        # create errors/v0.1.0, grpc/v0.1.0, ...
-make push-tags VERSION=v0.1.0
-make dev-restore               # re-add replace directives for local dev
+make release-deps VERSION=v0.1.0   # 3. tag + push grpc, echo/v4, echo/v5
+make dev-restore                   # 4. re-add replace directives for local dev
+git add -A && git commit -m "chore: restore replace directives after v0.1.0"
 ```
-
-`errors` must be tagged before the modules that depend on it.
 
 See [CONTRIBUTING.md](./CONTRIBUTING.md) for the repository structure, the SOP for
 adding or changing a module, and the full release procedure.

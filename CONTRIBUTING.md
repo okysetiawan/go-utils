@@ -114,28 +114,36 @@ Example: add `http/gin` (a Gin error handler).
 
 ## SOP: releasing
 
-Modules are tagged independently with a **path-prefixed tag**
-(`errors/v0.1.0`, `grpc/v0.1.0`, …). `errors` must be tagged first because the
-others depend on it. The `Makefile` automates the sequence:
+Modules are tagged with a **path-prefixed tag** (`errors/v0.1.0`,
+`grpc/v0.1.0`, …) using **coordinated versioning** — all modules released at the
+same `VERSION`.
+
+**Order matters.** The dependent modules require `errors`, so `errors` must be
+tagged and pushed *first* — otherwise `go mod tidy` in step 2 cannot resolve
+`errors@VERSION` from the module proxy. Run the steps in order:
 
 ```sh
-# 1. swap dev replace directives for real require versions, then re-tidy
+# 1. tag + push the base module first (it has no dependencies)
+make release-base VERSION=v0.1.0
+
+# 2. point the dependents at errors@v0.1.0, drop their dev replace, re-tidy
+#    (only works now that errors/v0.1.0 is pushed)
 make prepare VERSION=v0.1.0
 
-# 2. review and commit the go.mod / go.sum changes
+# 3. review and commit the dependents' go.mod / go.sum changes
 git add -A && git commit -m "chore: release v0.1.0"
 
-# 3. create and push the path-prefixed tags
-make tag VERSION=v0.1.0
-make push-tags VERSION=v0.1.0
+# 4. tag + push the dependent modules
+make release-deps VERSION=v0.1.0
 
-# 4. restore the replace directives so local dev keeps working
+# 5. restore the replace directives so workspace dev keeps working
 make dev-restore
 git add -A && git commit -m "chore: restore replace directives after v0.1.0"
 ```
 
-`make release VERSION=v0.1.0` runs the whole sequence in one shot (intended for
-CI); locally you may prefer the individual steps so you can review between them.
+> First release is just this with `VERSION=v0.1.0` (or `v0.0.1`). There is no
+> special bootstrap — `release-base` creates the very first `errors` tag, which
+> `prepare` then resolves.
 
 ### Why the replace dance?
 
