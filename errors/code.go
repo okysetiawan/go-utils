@@ -1,14 +1,10 @@
 package errors
 
-import (
-	"net/http"
+import "net/http"
 
-	"google.golang.org/grpc/codes"
-)
-
-// Code is a transport-agnostic classification of an error. Each Code maps to
-// both an HTTP status and a gRPC code so the same error can cross either
-// transport without the caller re-deriving the mapping.
+// Code is a transport-agnostic classification of an error. Each Code maps to an
+// HTTP status (see HTTPStatus). Transport-specific mappings such as gRPC codes
+// live in their own packages so this package stays dependency-free.
 type Code uint8
 
 const (
@@ -87,32 +83,6 @@ func (c Code) HTTPStatus() int {
 		return http.StatusServiceUnavailable
 	default: // CodeInternal, CodeUnknown
 		return http.StatusInternalServerError
-	}
-}
-
-// GRPCCode maps the code to a gRPC status code.
-func (c Code) GRPCCode() codes.Code {
-	switch c {
-	case CodeBadRequest:
-		return codes.InvalidArgument
-	case CodeUnauthorized:
-		return codes.Unauthenticated
-	case CodeForbidden:
-		return codes.PermissionDenied
-	case CodeNotFound:
-		return codes.NotFound
-	case CodeConflict:
-		return codes.AlreadyExists
-	case CodeTimeout:
-		return codes.DeadlineExceeded
-	case CodeCanceled:
-		return codes.Canceled
-	case CodeUnavailable:
-		return codes.Unavailable
-	case CodeInternal:
-		return codes.Internal
-	default:
-		return codes.Unknown
 	}
 }
 

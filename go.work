@@ -1,0 +1,8 @@
+go 1.25.0
+
+use (
+	./errors
+	./grpc
+	./http/echo/v4
+	./http/echo/v5
+)

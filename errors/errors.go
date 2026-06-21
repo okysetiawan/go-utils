@@ -1,7 +1,6 @@
-// Package errors provides a transport-agnostic error type for the wedding-hub
-// services. Each error carries:
+// Package errors provides a transport-agnostic error type. Each error carries:
 //
-//   - a Code that maps to both an HTTP status and a gRPC code,
+//   - a Code that maps to an HTTP status,
 //   - a public message that is safe to return to clients, and
 //   - an optional wrapped cause that stays hidden from clients but is available
 //     for logging and debugging (via Error/Unwrap).
@@ -11,20 +10,18 @@
 // detail for logs. Typical use:
 //
 //	if err := repo.Load(ctx, id); err != nil {
-//		return errors.Wrap(err, errors.CodeInternal, "failed to load wedding")
+//		return errors.Wrap(err, errors.CodeInternal, "failed to load record")
 //	}
 //
 // or, to keep a generic public message while attaching debug-only context:
 //
-//	return errors.Internal("").WithDebugf("load wedding %s: %v", id, err)
+//	return errors.Internal("").WithDebugf("load record %s: %v", id, err)
 package errors
 
 import (
 	"context"
 	stderrors "errors"
 	"fmt"
-
-	"google.golang.org/grpc/codes"
 )
 
 // Error is the package error type. The zero value is not useful; construct one
@@ -133,9 +130,6 @@ func (e *Error) Message() string { return e.msg }
 // HTTPStatus returns the HTTP status for the error's Code.
 func (e *Error) HTTPStatus() int { return e.code.HTTPStatus() }
 
-// GRPCCode returns the gRPC code for the error's Code.
-func (e *Error) GRPCCode() codes.Code { return e.code.GRPCCode() }
-
 // Per-code constructors for the common cases.
 
 // BadRequest creates a CodeBadRequest error.
@@ -187,15 +181,21 @@ func CodeOf(err error) Code {
 }
 
 // HTTPStatusOf returns the HTTP status for any error, using CodeOf.
-func HTTPStatusOf(err error) int { return CodeOf(err).HTTPStatus() }
-
-// GRPCCodeOf returns the gRPC code for any error, using CodeOf.
-func GRPCCodeOf(err error) codes.Code { return CodeOf(err).GRPCCode() }
+// HTTPStatusOf(nil) returns 0, since nil represents the absence of an error.
+func HTTPStatusOf(err error) int {
+	if err == nil {
+		return 0
+	}
+	return CodeOf(err).HTTPStatus()
+}
 
 // MessageOf returns the public message for err. For errors that are not *Error
 // it returns the default message for the resolved code, so internal details are
-// never leaked to clients.
+// never leaked to clients. MessageOf(nil) returns "".
 func MessageOf(err error) string {
+	if err == nil {
+		return ""
+	}
 	var e *Error
 	if stderrors.As(err, &e) {
 		return e.msg

@@ -41,5 +41,5 @@ func convert(err error) error {
 	if _, ok := status.FromError(err); ok {
 		return err
 	}
-	return status.Error(errors.GRPCCodeOf(err), errors.MessageOf(err))
+	return status.Error(GRPCCodeOf(err), errors.MessageOf(err))
 }

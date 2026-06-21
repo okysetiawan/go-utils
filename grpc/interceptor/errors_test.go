@@ -33,6 +33,33 @@ func assertStatus(t *testing.T, err error, wantCode codes.Code, wantMsg string) 
 	}
 }
 
+// --- GRPCCodeOf --------------------------------------------------------------
+
+func TestGRPCCodeOf_Mappings(t *testing.T) {
+	cases := []struct {
+		err      error
+		wantCode codes.Code
+	}{
+		{errors.BadRequest("x"), codes.InvalidArgument},
+		{errors.Unauthorized("x"), codes.Unauthenticated},
+		{errors.Forbidden("x"), codes.PermissionDenied},
+		{errors.NotFound("x"), codes.NotFound},
+		{errors.Conflict("x"), codes.AlreadyExists},
+		{errors.Timeout("x"), codes.DeadlineExceeded},
+		{errors.Canceled("x"), codes.Canceled},
+		{errors.Unavailable("x"), codes.Unavailable},
+		{errors.Internal("x"), codes.Internal},
+		{context.Canceled, codes.Canceled},
+		{context.DeadlineExceeded, codes.DeadlineExceeded},
+		{stderrors.New("plain"), codes.Internal},
+	}
+	for _, c := range cases {
+		if got := interceptor.GRPCCodeOf(c.err); got != c.wantCode {
+			t.Errorf("GRPCCodeOf(%v) = %v, want %v", c.err, got, c.wantCode)
+		}
+	}
+}
+
 // --- unary -------------------------------------------------------------------
 
 func TestErrorUnaryInterceptor_NilError(t *testing.T) {
@@ -90,7 +117,6 @@ func TestErrorUnaryInterceptor_WrappedErrorHidesInternalDetail(t *testing.T) {
 
 	assertStatus(t, got, codes.Internal, "could not load guests")
 
-	// Internal detail must not appear in the gRPC status message.
 	st, _ := status.FromError(got)
 	if contains(st.Message(), "10.0.0.5") || contains(st.Message(), "connection refused") {
 		t.Errorf("gRPC message leaked internal detail: %q", st.Message())

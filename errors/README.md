@@ -5,7 +5,7 @@ Transport-agnostic error type that carries a classification code, a public clien
 ## Install
 
 ```
-go get github.com/okysetiawan/go-utils
+go get github.com/okysetiawan/go-utils/errors
 ```
 
 ```go
@@ -92,30 +92,54 @@ if stdErrors.As(err, &e) {
 }
 ```
 
-## HTTP and gRPC transport
+## Aggregating errors (MultiError)
+
+`MultiError` collects several errors under one summary message. `Append` ignores
+nil and flattens nested `MultiError`s; `ToErr` returns nil when nothing was
+appended, so it is safe to return unconditionally.
+
+```go
+me := errors.NewMultiError("validation failed")
+me.Append(validateName(req))   // nil errors are skipped
+me.Append(validateEmail(req))
+return me.ToErr()              // nil if every validation passed
+```
+
+By default a `MultiError` does **no locking** (zero overhead). When collecting
+from multiple goroutines, opt in to synchronisation:
+
+```go
+me := errors.NewMultiError("load failed", errors.WithMutex())
+// or supply your own: errors.WithLocker(myLocker)
+```
+
+It implements `Unwrap() []error`, so `errors.Is` / `errors.As` traverse every
+collected error.
+
+## HTTP transport
 
 ```go
 // HTTP handler
 w.WriteHeader(errors.HTTPStatusOf(err))
 json.NewEncoder(w).Encode(map[string]string{"error": errors.MessageOf(err)})
-
-// gRPC handler
-return nil, status.Error(errors.GRPCCodeOf(err), errors.MessageOf(err))
 ```
 
-## Code → HTTP status → gRPC code mapping
+For gRPC, use the [`grpc/interceptor`](../grpc/interceptor) package, which keeps
+the `google.golang.org/grpc` dependency out of this module.
 
-| Code | HTTP | gRPC |
-|------|------|------|
-| `CodeBadRequest` | 400 | `InvalidArgument` |
-| `CodeUnauthorized` | 401 | `Unauthenticated` |
-| `CodeForbidden` | 403 | `PermissionDenied` |
-| `CodeNotFound` | 404 | `NotFound` |
-| `CodeConflict` | 409 | `AlreadyExists` |
-| `CodeTimeout` | 504 | `DeadlineExceeded` |
-| `CodeCanceled` | 499 | `Canceled` |
-| `CodeUnavailable` | 503 | `Unavailable` |
-| `CodeInternal` | 500 | `Internal` |
-| `CodeUnknown` | 500 | `Unknown` |
+## Code → HTTP status mapping
 
-`context.Canceled` and `context.DeadlineExceeded` are recognised by `CodeOf` and mapped to `CodeCanceled` / `CodeTimeout` automatically.
+| Code | HTTP |
+|------|------|
+| `CodeBadRequest` | 400 |
+| `CodeUnauthorized` | 401 |
+| `CodeForbidden` | 403 |
+| `CodeNotFound` | 404 |
+| `CodeConflict` | 409 |
+| `CodeTimeout` | 504 |
+| `CodeCanceled` | 499 |
+| `CodeUnavailable` | 503 |
+| `CodeInternal` | 500 |
+| `CodeUnknown` | 500 |
+
+`context.Canceled` and `context.DeadlineExceeded` are recognised by `CodeOf` and mapped to `CodeCanceled` / `CodeTimeout` automatically. `CodeOf(nil)` returns `CodeUnknown`; `HTTPStatusOf(nil)` returns `0` and `MessageOf(nil)` returns `""`.
